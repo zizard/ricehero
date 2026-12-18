@@ -314,16 +314,30 @@ table.teams{border-collapse:collapse;background:var(--panel);
   display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
 .sk.g{color:var(--gold);background:var(--gold-bg);border-color:color-mix(in srgb,var(--gold) 40%,transparent)}
 .sk.u{color:var(--uniq);background:var(--uniq-bg);border-color:color-mix(in srgb,var(--uniq) 40%,transparent)}
-/* pre, not nowrap: the name is split in two flex items and a flex item drops the space it ends
-   with, which would run "I Wanna Win" and "with You" together. */
+/* pre, not nowrap: a cut name is two flex items, the name and its end drawn again after it,
+   and a flex item drops the space it starts or ends with. */
 .sk .nm{flex:1;min-width:0;overflow:hidden;white-space:pre;display:flex}
 .sk .nm .hd{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.sk .nm .tl{flex:none}
+.sk .nm.cut::after{content:attr(data-tail);flex:none}
 .sk i{font-style:normal;opacity:.9;flex:none}
 /* The game's icon for the skill, as small as the chip's line; a skill with no icon file keeps
    the space empty, so the names line up. */
 .sk .ico{flex:none;width:13px;height:13px;object-fit:contain;margin-left:-2px}
 #foot{margin-top:10px}
+
+/* ---- the sample box -------------------------------------------------------------------------- */
+/* The box's padding is on the form inside it, so a click on the box itself is a click outside. */
+#sampler{border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);
+  padding:0}
+#sampler::backdrop{background:color-mix(in srgb,var(--ink) 25%,transparent)}
+#sampler form{display:grid;grid-template-columns:auto auto;gap:8px 12px;align-items:center;
+  margin:0;padding:12px 14px}
+#sampler h2.sec{grid-column:1/-1;margin:0}
+#sampler label{font-size:12px;color:var(--muted)}
+/* One line whatever it says, wide enough for the longest, so the box never changes size. */
+#spool{grid-column:1/-1;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;
+  width:34ch}
+#sampler .acts{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
 </style>
 </head>
 <body>
@@ -344,6 +358,7 @@ table.teams{border-collapse:collapse;background:var(--panel);
         <option value="1">1 unbuildable</option><option value="2">2 unbuildable</option>
         <option value="3">3 unbuildable</option></select></label>
       <button id="bestsort">Sort by best/req racer</button>
+      <button id="sample">Sample</button>
       <span class="ctl spacer" id="count"></span>
       <button class="two" id="reset"><span class="a">Reset</span><span class="b">Confirm</span></button>
     </div>
@@ -388,10 +403,25 @@ table.teams{border-collapse:collapse;background:var(--panel);
 </table>
 <div id="foot"><button id="more">Show more</button></div>
 
+<dialog id="sampler">
+  <form method="dialog">
+    <h2 class="sec">Sample</h2>
+    <label for="smin">Min win %</label><input type="text" class="ceil" id="smin" value="30"
+      inputmode="decimal" autocomplete="off" spellcheck="false">
+    <label for="smax">Max win %</label><input type="text" class="ceil" id="smax" value="70"
+      inputmode="decimal" autocomplete="off" spellcheck="false">
+    <label for="scount">Number</label><input type="text" class="ceil" id="scount" value="100"
+      inputmode="numeric" autocomplete="off" spellcheck="false">
+    <span id="spool"></span>
+    <div class="acts"><button type="button" id="sexport">Save export</button><button
+      type="button" id="sclose">Close</button></div>
+  </form>
+</dialog>
+
 <script>
 /* The snapshots offered, one a meeting, the latest last. Each one's teams are a file beside the
    page that hands them to teamSet when it runs, loaded the first time it is chosen. */
-const SETS = [{"id":"cm20-2026-10-15","cm":"cm20","label":"CM20 · Nakayama 2,500 m · Turf · 2026-10-15"},{"id":"cm21-2026-11-05","cm":"cm21","label":"CM21 · Chukyo 1,200 m · Turf · 2026-11-05"},{"id":"cm22-2026-11-25","cm":"cm22","label":"CM22 · Tokyo 1,600 m · Dirt · 2026-11-25"},{"id":"cm23-2026-12-13","cm":"cm23","label":"CM23 · Nakayama 2,000 m · Turf · 2026-12-13"}];
+const SETS = [{"id":"cm20-2026-10-15","cm":"cm20","label":"CM20 · Nakayama 2,500 m · Turf · 2026-10-15"},{"id":"cm21-2026-11-05","cm":"cm21","label":"CM21 · Chukyo 1,200 m · Turf · 2026-11-05"},{"id":"cm22-2026-11-25","cm":"cm22","label":"CM22 · Tokyo 1,600 m · Dirt · 2026-11-25"},{"id":"cm23-2026-12-17","cm":"cm23","label":"CM23 · Nakayama 2,000 m · Turf · 2026-12-17"}];
 const DATA = 'team_browser_data';
 const CARDS = {"100101":["[Special Dreamer]","Special Week"],"100102":["[Hopp'n♪Happy Heart]","Special Week"],"100103":["[Ruler of Japan]","Special Week"],"100201":["[Innocent Silence]","Silence Suzuka"],"100202":["[Emerald Tidings]","Silence Suzuka"],"100301":["[Peak Joy]","Tokai Teio"],"100302":["[Beyond the Horizon]","Tokai Teio"],"100401":["[Formula R]","Maruzensky"],"100402":["[Hot☆Summer Night]","Maruzensky"],"100501":["[Shooting Star Revue]","Fuji Kiseki"],"100502":["[Succès Étoilé]","Fuji Kiseki"],"100601":["[Starlight Beat]","Oguri Cap"],"100602":["[Ashen Miracle]","Oguri Cap"],"100701":["[Red Strife]","Gold Ship"],"100702":["[RUN! RUIN! LAUNCHER!]","Gold Ship"],"100801":["[Wild Top Gear]","Vodka"],"100802":["[Fiery Aqua Vitae]","Vodka"],"100901":["[Peak Blue]","Daiwa Scarlet"],"100902":["[Nuit Étoilée de Scarlet]","Daiwa Scarlet"],"101001":["[Wild Frontier]","Taiki Shuttle"],"101002":["[Bubblegum☆Memories]","Taiki Shuttle"],"101101":["[Stone-Piercing Blue]","Grass Wonder"],"101102":["[Saintly Jade Cleric]","Grass Wonder"],"101201":["[Azure Amazon]","Hishi Amazon"],"101202":["[Hungry Veil]","Hishi Amazon"],"101301":["[Frontline Elegance]","Mejiro McQueen"],"101302":["[End of the Skies]","Mejiro McQueen"],"101303":["[Fair Lady of the Waves]","Mejiro McQueen"],"101401":["[El☆Número 1]","El Condor Pasa"],"101402":["[Kukulkan Warrior]","El Condor Pasa"],"101501":["[O Sole Suo!]","T.M. Opera O"],"101502":["[New Year, Same Radiance!]","T.M. Opera O"],"101601":["[Maverick]","Narita Brian"],"101602":["[Ravenous Wolf]","Narita Brian"],"101701":["[Emperor's Path]","Symboli Rudolf"],"101702":["[Archer by Moonlight]","Symboli Rudolf"],"101801":["[Empress Road]","Air Groove"],"101802":["[Quercus Civilis]","Air Groove"],"101901":["[Full-Color Fangirling]","Agnes Digital"],"101902":["[Fanatic♡Jiangshi]","Agnes Digital"],"102001":["[Reeling in the Big One]","Seiun Sky"],"102002":["[Soirée des Chatons]","Seiun Sky"],"102101":["[Fast as Lightning]","Tamamo Cross"],"102102":["[Raging Thunder]","Tamamo Cross"],"102201":["[Noble Seamair]","Fine Motion"],"102202":["[Titania]","Fine Motion"],"102301":["[pf. Winning Equation...]","Biwa Hayahide"],"102302":["[Rouge Caroler]","Biwa Hayahide"],"102401":["[Scramble☆Zone]","Mayano Top Gun"],"102402":["[Sunlight Bouquet]","Mayano Top Gun"],"102501":["[Creeping Shadow]","Manhattan Cafe"],"102601":["[MB-19890425]","Mihono Bourbon"],"102602":["[CODE: ICING]","Mihono Bourbon"],"102701":["[Down the Line]","Mejiro Ryan"],"102702":["[Marguerite Latte]","Mejiro Ryan"],"102801":["[Buono ☆ Alla Moda]","Hishi Akebono"],"102901":["[Darl'n Snowflake]","Yukino Bijin"],"103001":["[Rosy Dreams]","Rice Shower"],"103002":["[Vampire Makeover!]","Rice Shower"],"103101":["[Always Electrifying]","Ines Fujin"],"103102":["[Melt Your Heart]","Ines Fujin"],"103201":["[tach-nology]","Agnes Tachyon"],"103202":["[Lunatic Lab]","Agnes Tachyon"],"103301":["[Starry Nocturne]","Admire Vega"],"103401":["[Edomurasaki]","Inari One"],"103402":["[Golden Dream]","Inari One"],"103501":["[Get to Winning!]","Winning Ticket"],"103502":["[Dream Deliverer]","Winning Ticket"],"103601":["[unsigned]","Air Shakur"],"103701":["[Meisterschaft]","Eishin Flash"],"103702":["[Precise Chocolatier]","Eishin Flash"],"103801":["[Fille Éclair]","Curren Chan"],"103802":["[Ma Chérie of the New Moon]","Curren Chan"],"103901":["[Princess of Pink]","Kawakami Princess"],"104001":["[Authentic / 1928]","Gold City"],"104002":["[Autumn Cosmos]","Gold City"],"104101":["[Blossom in Learning]","Sakura Bakushin O"],"104102":["[Red Hot☆Leader]","Sakura Bakushin O"],"104201":["[Rocket☆Star]","Seeking the Pearl"],"104301":["[Wicked Punk]","Shinko Windy"],"104401":["[Platanus Witch]","Sweep Tosho"],"104501":["[Murmuring Stream]","Super Creek"],"104502":["[Chiffon-Wrapped Mummy]","Super Creek"],"104601":["[LOVE☆4EVER]","Smart Falcon"],"104602":["[Twilight Triumph]","Smart Falcon"],"104701":["[Heroic Author]","Zenno Rob Roy"],"104801":["[Jokester ☆ Vibes]","Tosen Jordan"],"104802":["[Aurore☆Vacances]","Tosen Jordan"],"104901":["[Desperate Measures]","Nakayama Festa"],"105001":["[Nevertheless]","Narita Taishin"],"105002":["[Difference Engineer]","Narita Taishin"],"105101":["[Layered Petals]","Nishino Flower"],"105102":["[Sweet Juneberry]","Nishino Flower"],"105201":["[Bestest Prize ♪]","Haru Urara"],"105202":["[New Year ♪ New Urara!]","Haru Urara"],"105301":["[Iron Ambition]","Bamboo Memory"],"105302":["[Ultra☆Marine]","Bamboo Memory"],"105501":["[★Super∞Marvel∞Tastic☆]","Marvelous Sunday"],"105601":["[Rising☆Fortune]","Matikanefukukitaru"],"105602":["[Lucky Tidings]","Matikanefukukitaru"],"105701":["[Clear Bliss]","Mr. C.B."],"105801":["[Turbulent Blue]","Meisho Doto"],"105802":["[Dot-o'-Lantern]","Meisho Doto"],"105901":["[Off the Line]","Mejiro Dober"],"105902":["[Sapphire Sojourn]","Mejiro Dober"],"106001":["[Poinsettia Ribbon]","Nice Nature"],"106002":["[Run & Win]","Nice Nature"],"106101":["[King of Emeralds]","King Halo"],"106102":["[Cheerleader in Noble White]","King Halo"],"106201":["[Clippety-Tippety-Clop]","Matikanetannhauser"],"106202":["[Blue Turbulence]","Matikanetannhauser"],"106401":["[Line Breakthrough]","Mejiro Palmer"],"106501":["[Fun☆Fun☆Party Night]","Daitaku Helios"],"106601":["[Turbo Engine! Full Throttle!]","Twin Turbo"],"106701":["[Natural Brilliance]","Satono Diamond"],"106702":["[Jade's Prosperity]","Satono Diamond"],"106801":["[Gilded Shrine to Glory]","Kitasan Black"],"106802":["[Crane's Ambition]","Kitasan Black"],"106901":["[Strength in Full Bloom]","Sakura Chiyono O"],"106902":["[Fleur Enneigée]","Sakura Chiyono O"],"107001":["[Féroce]","Sirius Symboli"],"107101":["[Crystalline]","Mejiro Ardan"],"107102":["[Neige Émeraude]","Mejiro Ardan"],"107201":["[Blazed Head, Covered Fists]","Yaeno Muteki"],"107401":["[Brunissage Line]","Mejiro Bright"],"107601":["[Saisir le rêve]","Sakura Laurel"],"107801":["[Fluttertail Spirit]","Yamanin Zephyr"],"108301":["[Onyx Soldier]","Symboli Kris S"],"108401":["[Mantle of Keravnos]","Tanino Gimlet"],"108501":["[Opulent Gem]","Daiichi Ruby"],"108701":["[Flare]","Aston Machan"],"109801":["[Eightfold☆Fortune]","Copano Rickey"],"109901":["[Starry Lightship]","Hokko Tarumae"],"110001":["[Butterfly Sting]","Wonder Acute"],"110401":["[Dragon Rising]","Katsuragi Ace"],"110501":["[Universe-Naut]","Neo Universe"],"110601":["[Miracle Maker]","Hishi Miracle"],"9100101":["[Special Dreamer]",""],"9101101":["[Stone-Piercing Blue]",""]};
 const PORTRAIT = {"100101":"chara_stand_1001_100101.webp","100102":"chara_stand_1001_100102.webp","100103":"chara_stand_1001_100103.webp","100201":"chara_stand_1002_100201.webp","100202":"chara_stand_1002_100202.webp","100301":"chara_stand_1003_100301.webp","100302":"chara_stand_1003_100302.webp","100303":"chara_stand_1003_100303.webp","100401":"chara_stand_1004_100401.webp","100402":"chara_stand_1004_100402.webp","100403":"chara_stand_1004_100403.webp","100501":"chara_stand_1005_100501.webp","100502":"chara_stand_1005_100502.webp","100601":"chara_stand_1006_100601.webp","100602":"chara_stand_1006_100602.webp","100603":"chara_stand_1006_100603.webp","100701":"chara_stand_1007_100701.webp","100702":"chara_stand_1007_100702.webp","100703":"chara_stand_1007_100703.webp","100801":"chara_stand_1008_100801.webp","100802":"chara_stand_1008_100802.webp","100901":"chara_stand_1009_100901.webp","100902":"chara_stand_1009_100902.webp","101001":"chara_stand_1010_101001.webp","101002":"chara_stand_1010_101002.webp","101003":"chara_stand_1010_101003.webp","101101":"chara_stand_1011_101101.webp","101102":"chara_stand_1011_101102.webp","101103":"chara_stand_1011_101103.webp","101201":"chara_stand_1012_101201.webp","101202":"chara_stand_1012_101202.webp","101301":"chara_stand_1013_101301.webp","101302":"chara_stand_1013_101302.webp","101303":"chara_stand_1013_101303.webp","101401":"chara_stand_1014_101401.webp","101402":"chara_stand_1014_101402.webp","101501":"chara_stand_1015_101501.webp","101502":"chara_stand_1015_101502.webp","101601":"chara_stand_1016_101601.webp","101602":"chara_stand_1016_101602.webp","101701":"chara_stand_1017_101701.webp","101702":"chara_stand_1017_101702.webp","101801":"chara_stand_1018_101801.webp","101802":"chara_stand_1018_101802.webp","101901":"chara_stand_1019_101901.webp","101902":"chara_stand_1019_101902.webp","102001":"chara_stand_1020_102001.webp","102002":"chara_stand_1020_102002.webp","102101":"chara_stand_1021_102101.webp","102102":"chara_stand_1021_102102.webp","102201":"chara_stand_1022_102201.webp","102202":"chara_stand_1022_102202.webp","102301":"chara_stand_1023_102301.webp","102302":"chara_stand_1023_102302.webp","102303":"chara_stand_1023_102303.webp","102401":"chara_stand_1024_102401.webp","102402":"chara_stand_1024_102402.webp","102403":"chara_stand_1024_102403.webp","102501":"chara_stand_1025_102501.webp","102502":"chara_stand_1025_102502.webp","102601":"chara_stand_1026_102601.webp","102602":"chara_stand_1026_102602.webp","102701":"chara_stand_1027_102701.webp","102702":"chara_stand_1027_102702.webp","102801":"chara_stand_1028_102801.webp","102802":"chara_stand_1028_102802.webp","102901":"chara_stand_1029_102901.webp","102902":"chara_stand_1029_102902.webp","103001":"chara_stand_1030_103001.webp","103002":"chara_stand_1030_103002.webp","103003":"chara_stand_1030_103003.webp","103101":"chara_stand_1031_103101.webp","103102":"chara_stand_1031_103102.webp","103103":"chara_stand_1031_103103.webp","103201":"chara_stand_1032_103201.webp","103202":"chara_stand_1032_103202.webp","103203":"chara_stand_1032_103203.webp","103301":"chara_stand_1033_103301.webp","103302":"chara_stand_1033_103302.webp","103401":"chara_stand_1034_103401.webp","103402":"chara_stand_1034_103402.webp","103501":"chara_stand_1035_103501.webp","103502":"chara_stand_1035_103502.webp","103503":"chara_stand_1035_103503.webp","103601":"chara_stand_1036_103601.webp","103602":"chara_stand_1036_103602.webp","103701":"chara_stand_1037_103701.webp","103702":"chara_stand_1037_103702.webp","103703":"chara_stand_1037_103703.webp","103801":"chara_stand_1038_103801.webp","103802":"chara_stand_1038_103802.webp","103901":"chara_stand_1039_103901.webp","103902":"chara_stand_1039_103902.webp","104001":"chara_stand_1040_104001.webp","104002":"chara_stand_1040_104002.webp","104003":"chara_stand_1040_104003.webp","104101":"chara_stand_1041_104101.webp","104102":"chara_stand_1041_104102.webp","104201":"chara_stand_1042_104201.webp","104202":"chara_stand_1042_104202.webp","104301":"chara_stand_1043_104301.webp","104401":"chara_stand_1044_104401.webp","104402":"chara_stand_1044_104402.webp","104501":"chara_stand_1045_104501.webp","104502":"chara_stand_1045_104502.webp","104503":"chara_stand_1045_104503.webp","104601":"chara_stand_1046_104601.webp","104602":"chara_stand_1046_104602.webp","104603":"chara_stand_1046_104603.webp","104701":"chara_stand_1047_104701.webp","104702":"chara_stand_1047_104702.webp","104801":"chara_stand_1048_104801.webp","104802":"chara_stand_1048_104802.webp","104803":"chara_stand_1048_104803.webp","104901":"chara_stand_1049_104901.webp","104902":"chara_stand_1049_104902.webp","105001":"chara_stand_1050_105001.webp","105002":"chara_stand_1050_105002.webp","105003":"chara_stand_1050_105003.webp","105101":"chara_stand_1051_105101.webp","105102":"chara_stand_1051_105102.webp","105201":"chara_stand_1052_105201.webp","105202":"chara_stand_1052_105202.webp","105301":"chara_stand_1053_105301.webp","105302":"chara_stand_1053_105302.webp","105401":"chara_stand_1054_105401.webp","105501":"chara_stand_1055_105501.webp","105502":"chara_stand_1055_105502.webp","105601":"chara_stand_1056_105601.webp","105602":"chara_stand_1056_105602.webp","105701":"chara_stand_1057_105701.webp","105702":"chara_stand_1057_105702.webp","105801":"chara_stand_1058_105801.webp","105802":"chara_stand_1058_105802.webp","105901":"chara_stand_1059_105901.webp","105902":"chara_stand_1059_105902.webp","106001":"chara_stand_1060_106001.webp","106002":"chara_stand_1060_106002.webp","106003":"chara_stand_1060_106003.webp","106101":"chara_stand_1061_106101.webp","106102":"chara_stand_1061_106102.webp","106103":"chara_stand_1061_106103.webp","106201":"chara_stand_1062_106201.webp","106202":"chara_stand_1062_106202.webp","106301":"chara_stand_1063_106301.webp","106302":"chara_stand_1063_106302.webp","106401":"chara_stand_1064_106401.webp","106402":"chara_stand_1064_106402.webp","106501":"chara_stand_1065_106501.webp","106502":"chara_stand_1065_106502.webp","106601":"chara_stand_1066_106601.webp","106701":"chara_stand_1067_106701.webp","106702":"chara_stand_1067_106702.webp","106703":"chara_stand_1067_106703.webp","106801":"chara_stand_1068_106801.webp","106802":"chara_stand_1068_106802.webp","106803":"chara_stand_1068_106803.webp","106901":"chara_stand_1069_106901.webp","106902":"chara_stand_1069_106902.webp","107001":"chara_stand_1070_107001.webp","107002":"chara_stand_1070_107002.webp","107101":"chara_stand_1071_107101.webp","107102":"chara_stand_1071_107102.webp","107201":"chara_stand_1072_107201.webp","107202":"chara_stand_1072_107202.webp","107301":"chara_stand_1073_107301.webp","107401":"chara_stand_1074_107401.webp","107402":"chara_stand_1074_107402.webp","107601":"chara_stand_1076_107601.webp","107602":"chara_stand_1076_107602.webp","107701":"chara_stand_1077_107701.webp","107702":"chara_stand_1077_107702.webp","107801":"chara_stand_1078_107801.webp","107802":"chara_stand_1078_107802.webp","107901":"chara_stand_1079_107901.webp","108001":"chara_stand_1080_108001.webp","108002":"chara_stand_1080_108002.webp","108101":"chara_stand_1081_108101.webp","108201":"chara_stand_1082_108201.webp","108301":"chara_stand_1083_108301.webp","108302":"chara_stand_1083_108302.webp","108401":"chara_stand_1084_108401.webp","108402":"chara_stand_1084_108402.webp","108501":"chara_stand_1085_108501.webp","108502":"chara_stand_1085_108502.webp","108601":"chara_stand_1086_108601.webp","108602":"chara_stand_1086_108602.webp","108701":"chara_stand_1087_108701.webp","108702":"chara_stand_1087_108702.webp","108801":"chara_stand_1088_108801.webp","108802":"chara_stand_1088_108802.webp","108901":"chara_stand_1089_108901.webp","108902":"chara_stand_1089_108902.webp","109001":"chara_stand_1090_109001.webp","109101":"chara_stand_1091_109101.webp","109102":"chara_stand_1091_109102.webp","109201":"chara_stand_1092_109201.webp","109301":"chara_stand_1093_109301.webp","109302":"chara_stand_1093_109302.webp","109401":"chara_stand_1094_109401.webp","109501":"chara_stand_1095_109501.webp","109601":"chara_stand_1096_109601.webp","109701":"chara_stand_1097_109701.webp","109801":"chara_stand_1098_109801.webp","109802":"chara_stand_1098_109802.webp","109901":"chara_stand_1099_109901.webp","109902":"chara_stand_1099_109902.webp","110001":"chara_stand_1100_110001.webp","110002":"chara_stand_1100_110002.webp","110201":"chara_stand_1102_110201.webp","110202":"chara_stand_1102_110202.webp","110401":"chara_stand_1104_110401.webp","110402":"chara_stand_1104_110402.webp","110501":"chara_stand_1105_110501.webp","110502":"chara_stand_1105_110502.webp","110601":"chara_stand_1106_110601.webp","110602":"chara_stand_1106_110602.webp","110701":"chara_stand_1107_110701.webp","110702":"chara_stand_1107_110702.webp","110801":"chara_stand_1108_110801.webp","110901":"chara_stand_1109_110901.webp","110902":"chara_stand_1109_110902.webp","111001":"chara_stand_1110_111001.webp","111002":"chara_stand_1110_111002.webp","111101":"chara_stand_1111_111101.webp","111301":"chara_stand_1113_111301.webp","111401":"chara_stand_1114_111401.webp","111501":"chara_stand_1115_111501.webp","111601":"chara_stand_1116_111601.webp","111701":"chara_stand_1117_111701.webp","111901":"chara_stand_1119_111901.webp","111902":"chara_stand_1119_111902.webp","112001":"chara_stand_1120_112001.webp","112101":"chara_stand_1121_112101.webp","112401":"chara_stand_1124_112401.webp","112402":"chara_stand_1124_112402.webp","112701":"chara_stand_1127_112701.webp","113101":"chara_stand_1131_113101.webp","113201":"chara_stand_1132_113201.webp","113301":"chara_stand_1133_113301.webp","113501":"chara_stand_1135_113501.webp","113701":"chara_stand_1137_113701.webp","200101":"chara_stand_2001_200101.webp","200201":"chara_stand_2002_200201.webp","200301":"chara_stand_2003_200301.webp"};
@@ -813,11 +843,33 @@ const isInherited = id => id >= 900000;
 
 /* A name too long for its chip is cut in the middle, not at the end: the end is what tells
    "End Closer Corners ○" from "End Closer Straightaways ○", and a ○ from a ◎. */
+/* Names cut in the middle. A name too long for its box keeps its end: the box carries the end in
+   a data-tail attribute and draws it after the cut front once the box is marked .cut. The name
+   itself stays one run of text, so find in page matches it whole; the end comes from an
+   attribute, which find does not read, and is drawn only on a name that does not fit, so it is
+   never on screen twice. Whether a name fits is a question about the laid-out page, so every box
+   is watched for a change of size (drawn, widened, shown after being hidden) and measured then:
+   with the mark off, the name overflowing the box's first child is what cuts it. */
+const CUT_WATCH = new ResizeObserver(entries => {
+  const boxes = entries.map(entry => entry.target).filter(box => box.isConnected);
+  for (const box of boxes) box.classList.remove('cut');
+  const cut = boxes.filter(box => box.firstElementChild
+    && box.firstElementChild.scrollWidth > box.firstElementChild.clientWidth);
+  for (const box of cut) box.classList.add('cut');
+});
+const tailBoxes = node => node.nodeType !== 1 ? []
+  : [...(node.matches('[data-tail]') ? [node] : []), ...node.querySelectorAll('[data-tail]')];
+new MutationObserver(records => {
+  for (const record of records){
+    for (const node of record.removedNodes) for (const box of tailBoxes(node)) CUT_WATCH.unobserve(box);
+    for (const node of record.addedNodes) for (const box of tailBoxes(node)) CUT_WATCH.observe(box);
+  }
+}).observe(document.documentElement, {childList: true, subtree: true});
+for (const box of document.querySelectorAll('[data-tail]')) CUT_WATCH.observe(box);
 function midName(name){
   const text = String(name);
-  const at = text.length > NAME_TAIL + 4 ? text.length - NAME_TAIL : text.length;
-  return `<span class="hd">${esc(text.slice(0, at))}</span>`
-    + (at < text.length ? `<span class="tl">${esc(text.slice(at))}</span>` : '');
+  const tail = text.length > NAME_TAIL + 4 ? ` data-tail="${esc(text.slice(-NAME_TAIL))}"` : '';
+  return `<span class="nm"${tail}><span class="hd">${esc(text)}</span></span>`;
 }
 
 // The runner's own unique leads, then the uniques it inherited, then everything else by rarity.
@@ -833,7 +885,7 @@ function skillList(runner){
       return `<span class="sk ${rarityClass(rarity)}" title="${esc(name)}">`
         + (icon ? `<img class="ico" src="${ASSETS}/skill_icons/utx_ico_skill_${icon}.webp" alt=""`
                   + ' loading="lazy">' : '<span class="ico"></span>')
-        + `<span class="nm">${midName(name)}</span>`
+        + `${midName(name)}`
         + (level > 1 ? `<i>${level}</i>` : '') + '</span>';
     }).join('');
 }
@@ -1101,6 +1153,81 @@ function show(id){
     .sort((a, b) => b.n - a.n);
   Object.assign(state, {shown: PAGE, open: new Set(), dropAt: 0});
   render();
+  renderSampler();
+}
+
+/* ---- a sample of teams to race --------------------------------------------------------------- */
+
+/* The Sample box draws teams at random from the snapshot shown, every team in it whatever the
+   filters say, with a win rate from Min to Max inclusive, and saves them as the team sample file
+   cool_sim adds in, the teams best first. A runner is written as the API gives one, as far as the
+   snapshot's file keeps it: the owner is not kept, so the file names no trainer. */
+const SAMPLE_FORMAT = 'simdata team sample';
+
+function sampleAsked(){
+  const num = id => $(id).value.trim() === '' ? NaN : Number($(id).value);
+  const min = num('smin'), max = num('smax'), count = num('scount');
+  return {min, max, count,
+          ok: min >= 0 && max <= 100 && min <= max && Number.isInteger(count) && count >= 1};
+}
+
+// The shown snapshot's teams with a win rate in range, or null before its file is in.
+function samplePool({min, max}){
+  const set = LOADED.get(META.snapshotId);
+  return set ? set.teams.filter(([wins, n]) => n && min / 100 <= wins / n && wins / n <= max / 100)
+    : null;
+}
+
+function renderSampler(){
+  const asked = sampleAsked();
+  const pool = asked.ok ? samplePool(asked) : null;
+  $('spool').textContent = !asked.ok ? 'Win % 0 to 100, Min no more than Max'
+    : !pool ? 'The teams are still loading'
+    : `${pool.length < asked.count ? 'Only ' : ''}${pool.length.toLocaleString('en-US')} team${
+      pool.length === 1 ? '' : 's'} in range`;
+  $('sexport').disabled = !pool || pool.length < asked.count;
+}
+
+function runnerOut([card, style, racingStyle, stats, apts, skills, score, deck, , fans]){
+  return {card, style, racingStyle, stats, aptitudes: [...apts], fans: fans ?? 0,
+          skills: skills.map(s => Array.isArray(s) ? s : [s, 1]), score,
+          deck: deck.map(([id, lb], i) => ({id, lb, position: i + 1}))};
+}
+
+function exportSample(){
+  const asked = sampleAsked();
+  const pool = asked.ok ? samplePool(asked) : null;
+  if (!pool || pool.length < asked.count) return;
+  const picked = [...pool];
+  for (let i = 0; i < asked.count; i++){
+    const j = i + Math.floor(Math.random() * (picked.length - i));
+    [picked[i], picked[j]] = [picked[j], picked[i]];
+  }
+  const teams = picked.slice(0, asked.count)
+    .map(([wins, n, memberWins, members]) => ({wins, n, memberWins, members: members.map(runnerOut)}))
+    .sort((a, b) => b.wins / b.n - a.wins / a.n);
+  const file = {format: SAMPLE_FORMAT, version: 1,
+    cmId: SETS.find(set => set.id === META.snapshotId).cm, snapshotId: META.snapshotId, meta: META,
+    drawn: {count: asked.count, minRate: asked.min / 100, maxRate: asked.max / 100,
+            pool: pool.length, at: new Date().toISOString()},
+    teams};
+  const url = URL.createObjectURL(new Blob([JSON.stringify(file)], {type: 'application/json'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${META.snapshotId}-${asked.count}-${asked.min}to${asked.max}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+  $('sampler').close();
+}
+
+function bindSampler(){
+  $('sample').addEventListener('click', () => { renderSampler(); $('sampler').showModal(); });
+  for (const id of ['smin', 'smax', 'scount']) $(id).addEventListener('input', renderSampler);
+  $('sexport').addEventListener('click', exportSample);
+  $('sclose').addEventListener('click', () => $('sampler').close());
+  $('sampler').addEventListener('click', e => { if (e.target === $('sampler')) $('sampler').close(); });
 }
 
 // A file that will not load puts the choice back on the snapshot shown.
@@ -1274,6 +1401,7 @@ function boot(){
   recall();
   enter(SETS[SETS.length - 1].cm);
   bind();
+  bindSampler();
   renderBar();
   renderMissing();
   choose(SETS[SETS.length - 1].id);
